@@ -1,0 +1,79 @@
+namespace blood_bible
+@derive(Copy, Eq, Show)
+pub enum Error { Invalid, Unsorted, Missing, Limit }
+@derive(std.Json, Eq)
+pub struct Verse { pub book: u64, pub chapter: u64, pub verse: u64, pub text: str }
+@derive(std.Json)
+pub struct Edition { pub translation: str, pub source: str, pub verses: Vec<Verse> }
+priv fn before(a: Verse, b: Verse) -> bool {
+    a.book < b.book || (a.book == b.book && (a.chapter < b.chapter || (a.chapter == b.chapter && a.verse < b.verse)))
+}
+pub fn validate(e: Edition) -> () fails { Error } {
+    if e.translation.is_empty() || e.translation.len() > 100 || e.source.is_empty() || e.source.len() > 500 { fail .Invalid }
+    if e.verses.len() == 0 || e.verses.len() > 40000 { fail .Limit }
+    for i in 0..e.verses.len() {
+        let v = e.verses[i]
+        if v.book < 1 || v.book > 66 || v.chapter == 0 || v.chapter > 150 || v.verse == 0 || v.verse > 176 || v.text.is_empty() || v.text.len() > 4096 { fail .Invalid }
+        if i > 0 && !before(e.verses[i-1],v) { fail .Unsorted }
+    }
+}
+pub fn load_json(data: str) -> Edition fails { Error } {
+    if data.len() > 16*1024*1024 { fail .Limit }
+    let e = std.json.decode<Edition>(data) ?? fail .Invalid
+    validate(e)?
+    e
+}
+pub fn lookup(e: Edition,book: u64,chapter: u64,verse: u64) -> Verse fails { Error } {
+    for v in e.verses { if v.book == book && v.chapter == chapter && v.verse == verse { return v.clone() } }
+    fail .Missing
+}
+// Fail rather than silently omit a missing verse.
+pub fn passage(e: Edition,book: u64,chapter: u64,first: u64,last: u64) -> Vec<Verse> fails { Error } {
+    if first == 0 || last < first || last > 176 { fail .Invalid }
+    let out: Vec<Verse> = Vec.with_capacity(last-first+1)
+    for v in e.verses {
+        if v.book == book && v.chapter == chapter && v.verse >= first && v.verse <= last { out.push(v.clone()) }
+    }
+    if out.len() != last-first+1 { fail .Missing }
+    out
+}
+pub fn search(e: Edition,query: str,limit: u64) -> Vec<Verse> fails { Error } {
+    if query.is_empty() || query.len() > 100 || limit == 0 || limit > 200 { fail .Invalid }
+    let needle = std.text.ascii_lower_str(query)
+    let out: Vec<Verse> = Vec.with_capacity(limit)
+    for v in e.verses {
+        if std.text.ascii_lower_str(v.text).contains(needle) {
+            out.push(v.clone())
+            if out.len() == limit { break }
+        }
+    }
+    out
+}
+priv fn fixture() -> Edition {
+    Edition { translation: "Synthetic test edition", source: "not scripture", verses: [
+        Verse {book:43,chapter:14,verse:1,text:"Alpha fixture"},
+        Verse {book:43,chapter:14,verse:2,text:"Beta fixture"},
+        Verse {book:43,chapter:14,verse:4,text:"Alpha again"},
+    ].to_vec() }
+}
+test "exact verse lookup, contiguous passage and missing rejection" {
+    let e = fixture()
+    validate(e)?
+    assert lookup(e,43,14,2)?.text == "Beta fixture"
+    assert passage(e,43,14,1,2)?.len() == 2
+    assert (try passage(e,43,14,1,4)).is_err()
+    assert (try lookup(e,43,14,3)).is_err()
+}
+test "edition import preserves text and rejects duplicate or unordered references" {
+    let e = fixture()
+    let r = load_json(std.json.encode(e))?
+    assert r.verses == e.verses
+    e.verses.push(e.verses[0].clone())
+    assert (try load_json(std.json.encode(e))).is_err()
+}
+test "case insensitive search returns bounded results" {
+    let e = fixture()
+    assert search(e,"ALPHA",2)?.len() == 2
+    assert search(e,"alpha",1)?.len() == 1
+    assert (try search(e,"",5)).is_err()
+}
