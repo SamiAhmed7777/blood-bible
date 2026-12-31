@@ -1,5 +1,7 @@
-Blood 0.0.27 (b574eb11)
-Compiler check: passed
-Lint: zero findings
-VM tests: 3/3 for Blood Bible
-Native executable acceptance and external service integration not verified.
+2026-12-31 Linux x86_64, Blood 0.0.27 b574eb11, Clang 19.1.7
+blood check OK, blood lint 0 findings
+blood test --engine vm 4/4, --engine native 4/4
+full_test.py VM 1/1, native 1/1 (31,103 references, navigation, duplicate and deletion)
+Python 3.12 unittest 3/3 including 16 damage subcases
+Playwright Chromium offline 360x800 passed navigation, search, range and boundary checks
+VPL and USFM ordered references identical across selected canon.

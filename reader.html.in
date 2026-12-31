@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Blood Bible · World English Bible Updated</title>
+<style>
+body{margin:auto;max-width:46rem;padding:1rem 5vw 5rem;background:#fbf8f2;color:#292321;font:1.32rem/1.65 Georgia,serif}
+header,form,footer,small{font:1rem/1.5 system-ui;color:#734039}
+header{border-bottom:2px solid;padding:1rem 0;display:flex;flex-wrap:wrap;justify-content:space-between}
+strong{letter-spacing:.15em}form{display:flex;flex-wrap:wrap;gap:.55rem;margin:1rem 0}
+select,input,button{font:inherit;color:inherit;border:1px solid #ac9587;border-radius:.35rem;background:white;min-height:48px;padding:0 .7rem;min-width:0}
+input,#book{flex:1}button{cursor:pointer;color:white;background:#783530}button:disabled{opacity:.5}
+h1{font-size:1.8em;line-height:1.15;margin:1em 0 .6em}p{margin:.55em 0}small{font-weight:bold}
+footer{margin-top:3rem;border-top:1px solid;padding-top:1rem}a{color:#783530}
+@media(max-width:480px){#book{flex-basis:55%}body{font-size:1.17rem}}
+</style>
+<header><strong>BLOOD BIBLE</strong>World English Bible Updated</header>
+<form id="nav">
+<button type="button" id="prev" aria-label="Previous chapter">←</button>
+<select id="book" aria-label="Book"></select><select id="ch" aria-label="Chapter"></select>
+<button type="button" id="next" aria-label="Next chapter">→</button>
+</form>
+<form id="find"><input id="q" type="search" aria-label="Passage or words" placeholder="John 14:16–21 or words" required><button>Find</button></form>
+<main><h1 aria-live="polite"></h1><article></article></main>
+<footer>66 books · Public domain · eBible.org · 25 December 2026<br>Verse text only. Editorial notices in italics identify note-only references.</footer>
+<script>
+const [names,rows]=/*DATA*/;
+const el=s=>document.querySelector(s), book=el('#book'), ch=el('#ch'), q=el('#q');
+const chapters=[], index=new Map();
+for(const row of rows){
+ const key=row.book+':'+row.chapter;
+ if(!index.has(key)){index.set(key,chapters.length);chapters.push([])}
+ chapters.at(-1).push(row)
+}
+names.forEach((name,i)=>book.add(new Option(name,i+1)));
+function render(title,list,results=false){
+ el('h1').textContent=title;
+ const area=el('article'); area.replaceChildren();
+ for(const v of list){
+  const p=document.createElement('p'), tag=document.createElement(results?'a':'small');
+  if(results){
+   tag.textContent=names[v.book-1]+' '+v.chapter+':'+v.verse;
+   tag.href='#v'+v.verse;
+   tag.onclick=()=>openChapter(index.get(v.book+':'+v.chapter));
+  }else{tag.textContent=v.verse;p.id='v'+v.verse}
+  p.append(tag,' ',v.text);
+  if(!v.text){const note=document.createElement('i');note.textContent='[Source note only]';p.append(note)}
+  area.append(p)
+ }
+}
+let pos=0;
+function openChapter(i,first,last){
+ const list=chapters[i];
+ if(!list||first!==undefined&&(!first||last<first||last>list.length))return render('Passage unavailable',[]);
+ pos=i;
+ const {book:b,chapter:c}=list[0];book.value=b;ch.replaceChildren();
+ for(let n=1;index.has(b+':'+n);n++)ch.add(new Option(n,n));
+ ch.value=c;el('#prev').disabled=i===0;el('#next').disabled=i===chapters.length-1;
+ const range=first?':'+first+(last===first?'':'–'+last):'';
+ render(names[b-1]+' '+c+range,first?list.slice(first-1,last):list);
+}
+book.onchange=()=>openChapter(index.get(book.value+':1'));
+ch.onchange=()=>openChapter(index.get(book.value+':'+ch.value));
+el('#prev').onclick=()=>openChapter(pos-1);
+el('#next').onclick=()=>openChapter(pos+1);
+el('#find').onsubmit=e=>{
+ e.preventDefault();
+ const term=q.value.trim().toLowerCase();
+ if(!term)return;
+ const m=term.match(/^(.+?)\s+(\d+)(?::(\d+)(?:[-–](\d+))?)?$/);
+ if(m){
+  const b=1+names.findIndex(n=>n.toLowerCase()===m[1]);
+  return openChapter(index.get(b+':'+Number(m[2])),m[3]?+m[3]:undefined,+(m[4]||m[3]))
+ }
+ const hits=rows.filter(v=>v.text.toLowerCase().includes(term));
+ render(hits.length+' matches'+(hits.length>200?' · first 200':''),hits.slice(0,200),true);
+};
+openChapter(0);
+</script></html>
