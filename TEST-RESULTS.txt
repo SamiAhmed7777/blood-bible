@@ -1,5 +1,6 @@
-Blood 0.0.27 (b574eb11)
-Compiler check: passed
-Lint: zero findings
-VM tests: 3/3 for Blood Bible
-Native executable acceptance and external service integration not verified.
+Blood 0.0.27 (b574eb11), verified release checksum.
+Compiler check and lint passed; zero findings.
+7 ordinary VM tests + 66 actual publisher-corpus book tests: 73 passed, 0 failed, 0 refused.
+Pinned source import: 66 books, 1189 chapters, 31098 nonblank verses, 5 explicitly blank source slots omitted. Reproduced exact JSON SHA-256 twice.
+Single-file full corpus VM test refused at 64 MiB VM byte cap; all 66 shards independently passed.
+Native CLI checked/linted, not accepted at runtime: Clang 16+ unavailable.

@@ -1,0 +1,41 @@
+namespace blood_bible
+priv fn print_verse(v: Verse) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let b = v.book
+    let c = v.chapter
+    let n = v.verse
+    let text = v.text
+    std.sys.Stdio.write_out("$b:$c:$n $text\n")?
+}
+// A book shard is the default. A complete verified edition uses book number 0.
+pub fn main() fails { Error, std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() < 4 {
+            std.sys.Stdio.write_out("Usage: blood run -- FILE SHARD_BOOK COMMAND ARGS...\nCommands: chapter BOOK CHAPTER; verse BOOK CHAPTER VERSE; passage BOOK CHAPTER FIRST LAST; next/prev BOOK CHAPTER; search QUERY\nSHARD_BOOK=0 for complete edition.\n")?
+            fail Error.Invalid
+        }
+        let shard = std.num.parse_u64(args[1])?
+        let data = std.sys.Fs.read_regular_bounded_nofollow(args[0],16*1024*1024)?
+        let text = data.to_str()?
+        let e = if shard == 0 { load_webp(text)? } else { load_webp_book(text,shard)? }
+        let cmd = args[2]
+        if cmd == "search" {
+            if args.len() != 4 { fail Error.Invalid }
+            for v in search(e,args[3],200)? { print_verse(v)? }
+            return
+        }
+        if args.len() < 5 { fail Error.Invalid }
+        let book = std.num.parse_u64(args[3])?
+        let ch = std.num.parse_u64(args[4])?
+        if cmd == "chapter" && args.len() == 5 {
+            std.sys.Stdio.write_out(format_chapter(e,book,ch)?)?
+        } else if cmd == "verse" && args.len() == 6 {
+            print_verse(lookup(e,book,ch,std.num.parse_u64(args[5])?)?)?
+        } else if cmd == "passage" && args.len() == 7 {
+            for v in passage(e,book,ch,std.num.parse_u64(args[5])?,std.num.parse_u64(args[6])?)? { print_verse(v)? }
+        } else if (cmd == "next" || cmd == "prev") && args.len() == 5 {
+            let ref = adjacent_chapter(e,book,ch,cmd == "next")?
+            std.sys.Stdio.write_out(format_chapter(e,ref.book,ref.chapter)?)?
+        } else { fail Error.Invalid }
+    }
+}

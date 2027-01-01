@@ -1,1 +1,1 @@
-Package { name: "blood_bible", version: "0.1.0", caps: [] }
+Package { name: "blood_bible", version: "0.1.0", entry: "blood_bible.main", caps: [.Fs, .Env, .Stdio] }
